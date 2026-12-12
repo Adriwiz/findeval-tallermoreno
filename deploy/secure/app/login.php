@@ -5,9 +5,6 @@ require_once __DIR__ . '/security.php';
 secure_session_start();
 require_once __DIR__ . '/db.php';
 
-if (isset($_GET['sid'])) {
-    session_id($_GET['sid']);
-}
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -26,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $update->bind_param('si', $newHash, $user['id']);
             $update->execute();
         }
+        session_regenerate_id(true);
         $_SESSION['usuario'] = $user['nombre'];
         $_SESSION['usuario_id'] = $user['id'];
         header('Location: panel.php');
