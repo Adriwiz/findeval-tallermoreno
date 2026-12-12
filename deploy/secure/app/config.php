@@ -1,9 +1,10 @@
 <?php
-// Configuración de la aplicación — Taller Moreno S.L.
-define('DB_HOST', 'db');
-define('DB_USER', 'tallermoreno');
-define('DB_PASS', 'Moreno2026!');
-define('DB_NAME', 'tallermoreno');
-define('APP_SECRET', 'tm-2026-clave-panel-7fa3');
-define('UPLOAD_DIR', '/var/lib/tallermoreno/uploads');
-define('BUDGET_DIR', '/var/lib/tallermoreno/budgets');
+declare(strict_types=1);
+
+define('DB_HOST', getenv('DB_HOST') ?: 'db');
+define('DB_USER', getenv('DB_USER') ?: '');
+define('DB_PASS', getenv('DB_PASS') ?: '');
+define('DB_NAME', getenv('DB_NAME') ?: '');
+define('APP_SECRET', getenv('APP_SECRET') ?: '');
+define('UPLOAD_DIR', getenv('UPLOAD_DIR') ?: '/var/lib/tallermoreno/uploads');
+define('BUDGET_DIR', getenv('BUDGET_DIR') ?: '/var/lib/tallermoreno/budgets');
