@@ -1,0 +1,37 @@
+# Web pública: lo único de Taller Moreno que se publica hacia LAB-NET ("Internet").
+# No comparte red con la BD ni con el panel y no tiene ninguna credencial.
+services:
+  web:
+    build:
+      context: .
+    image: tm-public-web:local
+    container_name: tm-public-web
+    ports:
+      - "192.168.56.10:8080:80"
+    networks:
+      - public_frontend
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 50
+    restart: unless-stopped
+
+networks:
+  public_frontend:
+    name: tm-public-front
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: "br-tmpublic-f"
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+          gateway: 172.30.50.1

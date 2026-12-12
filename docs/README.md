@@ -32,13 +32,13 @@ Leyenda: ✅ hecho y con evidencia · 🟡 hecho pero falta evidencia o document
 |---|---|---|---|
 | 1 | Aplicación completa funcionando | ✅ | `tests/run-all.sh` (login, panel, subida, presupuesto, logout) y `evidencias/07-aislamiento-red/03-persistencia-reinicio.txt` (HTTP 200 tras reinicio) |
 | 2 | Red diseñada, documentada, DROP por defecto | 🟡 | Políticas `INPUT DROP` y `FORWARD DROP` en IPv4 e IPv6 (`05-firewall-definitivo.txt`). Falta volcar la cadena `TM-HOST-INPUT` y el papel de `ens38` |
-| 3 | Solo lo público publicado; lo interno no | 🟡 | MariaDB sin puerto publicado y red `internal: true`. **Pero** en el entorno seguro no hay ahora ninguna parte "pública": todo (login y panel) está en gestión. Ver decisión en [03](03-administracion.md#34-decisión-pendiente-qué-es-público) |
-| 4 | Admin y SSH solo desde gestión con verificación adicional | 🟡 | SSH escucha solo en `192.168.57.10:22`; web segura solo acepta `192.168.57.1`. Falta la verificación adicional (claves/mTLS) y su evidencia |
-| 5 | BD solo para quien la necesita | 🟡 | Red de BD interna y sin puerto. **Pero** el usuario de la app tiene `ALL PRIVILEGES` sobre su base (lo crea así la imagen de MariaDB). Falta reducir privilegios |
-| 6 | Panel con verificación adicional; sin ella no se ve ni el login | ❌ | Hoy la web segura va por HTTP plano en `:8082` sin segundo factor de red. Propuesta: mTLS en Apache |
-| 7 | Si cae la web pública, no se llega directo a BD ni panel | ❌ | Login, panel y conexión a BD viven en el mismo contenedor. Propuesta: separar público y panel |
+| 3 | Solo lo público publicado; lo interno no | 🟡 | Web pública estática nueva (`deploy/public`) en LAB-NET; panel solo en gestión; MariaDB sin puerto y red `internal`. Probado en laboratorio local; falta aplicarlo en la VM y capturar evidencias |
+| 4 | Admin y SSH solo desde gestión con verificación adicional | 🟡 | Panel: solo `192.168.57.1` + certificado de cliente (mTLS, implementado y probado en local). SSH: escucha solo en `192.168.57.10:22`; falta confirmar solo-clave y guardar evidencia |
+| 5 | BD solo para quien la necesita | 🟡 | Red de BD interna y sin puerto; `02-privilegios.sh` deja al usuario de la app solo con lo que usa el código y `root` solo en localhost. Probado en local (`DROP TABLE` denegado); falta aplicarlo en la VM |
+| 6 | Panel con verificación adicional; sin ella no se ve ni el login | 🟡 | HTTPS en `:8443` con `SSLVerifyClient require`: sin certificado el handshake falla (`alert certificate required`). Test automático en la integración (bloque 0). Falta aplicarlo en la VM |
+| 7 | Si cae la web pública, no se llega directo a BD ni panel | 🟡 | La web pública es otro contenedor, sin PHP, sin credenciales, en su propia red y con DROP hacia los demás bridges. Falta aplicarlo en la VM y demostrarlo |
 | 8 | Bastionado con evidencias | 🟡 | Configuración hecha (`apache-hardening.conf`, `php-hardening.ini`). Faltan capturas de cabeceras, métodos, índices, timeouts y logs |
 | 9 | Docker justificado y probado contra el firewall | 🟡 | Reglas `DOCKER-USER` y persistencia probadas. Falta la evidencia del "antes" (el puerto publicado se salta `INPUT DROP`) |
 | 10 | Análisis de fallo | ✅ (documental) | Una sola VM; análisis en [07](07-analisis-de-fallos.md) |
-| 11 | Tests unitarios + integración, qué cubre y qué no | 🟡 | 20 unitarios + 32 integración pasan. Falta guardar la salida en `evidencias/` |
+| 11 | Tests unitarios + integración, qué cubre y qué no | 🟡 | 20 unitarios + 34 integración (2 nuevas de mTLS). Falta guardar la salida en `evidencias/` |
 | 15 | Justificación técnica | ✅ (este documento) | Cada doc tiene su tabla "Decisión / Alternativa / Por qué" |

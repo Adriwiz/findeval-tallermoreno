@@ -9,8 +9,8 @@
 | Web vulnerable no llega a la BD segura | ✅ | `DOCKER-USER` 3-10; contadores de bloqueo en `02-firewall-bloqueos.txt` |
 | Credenciales fuera del código | ✅ | `config.php` lee `getenv()`; `.env` fuera de Git y de la imagen |
 | La app no usa root | ✅ | Usa `MARIADB_USER`. El root solo lo usa el script de inicialización |
-| **Privilegios mínimos del usuario de la app** | ❌ | La imagen oficial de MariaDB concede a `MARIADB_USER` **`ALL PRIVILEGES` sobre `MARIADB_DATABASE`**: puede hacer `DROP TABLE`, `ALTER`, `CREATE`… |
-| Root solo desde localhost del contenedor | ⚠ | Sin `MARIADB_ROOT_HOST` la imagen crea `root@'%'`: accesible desde `tm-secure-web` si alguien conoce la contraseña |
+| **Privilegios mínimos del usuario de la app** | ✅ en repo (`02-privilegios.sh`), ⚠ aplicar en la VM | La imagen oficial de MariaDB concede a `MARIADB_USER` **`ALL PRIVILEGES` sobre `MARIADB_DATABASE`**: puede hacer `DROP TABLE`, `ALTER`, `CREATE`… |
+| Root solo desde localhost del contenedor | ✅ en repo (`MARIADB_ROOT_HOST: localhost`), ⚠ aplicar en la VM | Sin `MARIADB_ROOT_HOST` la imagen crea `root@'%'`: accesible desde `tm-secure-web` si alguien conoce la contraseña |
 
 ## 4.2 Lo que la aplicación necesita realmente
 
@@ -26,7 +26,7 @@ Sacado del código de `deploy/secure/app/` (todas las consultas):
 
 No hay `INSERT`, `DELETE` ni DDL en ninguna parte.
 
-## 4.3 Corrección propuesta (⚠ PENDIENTE de aplicar)
+## 4.3 Corrección (implementada y probada en laboratorio local)
 
 1. `compose.yaml` (servicio `db`): añadir `MARIADB_ROOT_HOST: localhost`.
 2. Nuevo `deploy/secure/db-init/02-privilegios.sh`, montado en `/docker-entrypoint-initdb.d/`.
@@ -52,6 +52,26 @@ SQL
    porque MariaDB exige leer las columnas del `WHERE`. Se puede afinar más restringiendo el host
    a la subred del backend (`'usuario'@'172.30.40.%'`).
 
+Resultado en el laboratorio local (12-dic, volumen nuevo):
+
+```text
+GRANT USAGE ON *.* TO `tm_app`@`%`
+GRANT SELECT ON `tallermoreno_secure`.`clientes` TO `tm_app`@`%`
+GRANT SELECT, UPDATE (`password`) ON `tallermoreno_secure`.`personal` TO `tm_app`@`%`
+GRANT SELECT, UPDATE (`observaciones`, `estado`) ON `tallermoreno_secure`.`citas` TO `tm_app`@`%`
+mysql.user: root solo en localhost (+ healthcheck en 127.0.0.1/::1/localhost, tm_app en %)
+Desde tm-secure-web:  DROP command denied to user 'tm_app'@'172.30.40.3' for table `citas`
+Desde tm-secure-web:  Access denied for user 'root'@'172.30.40.3'
+```
+
+La suite de integración completa pasa con estos privilegios (login, cambio de estado, notas, rehash).
+
+**En la VM:** el script solo se ejecuta al inicializar un volumen vacío. Con el volumen actual, o
+se recrea (`sudo docker compose down -v && sudo docker compose up -d`, se pierden los datos de
+prueba) o se ejecuta una vez a mano:
+`sudo docker exec tm-secure-db bash /docker-entrypoint-initdb.d/02-privilegios.sh` (tras `up -d` con el nuevo montaje).
+Para `MARIADB_ROOT_HOST`, que también solo actúa al inicializar, a mano: `DROP USER 'root'@'%';`.
+
 **Prueba a guardar en `evidencias/11-bd-privilegios/`:**
 
 ```bash
@@ -68,8 +88,8 @@ sudo docker exec -it tm-secure-web php -r '$c=new mysqli("db",getenv("DB_USER"),
 
 ## 4.4 Requisito 7: si comprometen la web, ¿llegan a la BD o al panel?
 
-**Hoy, con un único contenedor web, sí llegan.** Es el punto débil del monolito de la opción A y
-hay que decirlo así en la memoria. Si alguien ejecuta código en `tm-secure-web`:
+**Con el diseño original (un único contenedor web publicado) sí llegaban.** Era el punto débil del
+monolito de la opción A. Si alguien ejecuta código en `tm-secure-web`:
 
 | Qué obtiene | Por qué |
 |---|---|
@@ -83,11 +103,18 @@ Lo que **ya** limita el daño:
 - El contenedor no tiene privilegios: `no-new-privileges`, Apache como `www-data`, código propiedad de `root` con `0640` (no lo puede modificar: `06-permisos.txt`), `pids_limit` y `mem_limit`.
 - Con 4.3 aplicado, a la BD solo puede hacer lo mismo que el panel.
 
-Lo que falta para cumplirlo (ver la propuesta de [03 §3.4](03-administracion.md#34-decisión-pendiente-qué-es-público)):
-la parte pública en un contenedor separado, **sin credenciales y sin red hacia la BD**, y el panel
-en otro contenedor que solo se publica en gestión con mTLS. Entonces "comprometer el servidor
-público" ya no da ni la BD ni el panel: hay que saltar además `DOCKER-USER`, que no tiene ninguna
-regla que permita `br-tmpublic-f → br-tmsecure-*`.
+Con el diseño final ([03 §3.4](03-administracion.md#34-qué-es-público-decisión-tomada)) el servidor público es `tm-public-web`, y comprometerlo da:
+
+| Qué obtiene | Por qué no llega más lejos |
+|---|---|
+| Ficheros HTML/CSS de solo lectura | No hay PHP ni CGI cargados: aunque subiera un fichero, no se ejecuta. El sistema de ficheros es `read_only` |
+| Ninguna credencial | El contenedor no tiene variables de BD ni secretos |
+| Ninguna ruta hacia la BD | No está en `tm-secure-back`; y `DOCKER-USER` tira todo `br-tmpublic-f → br-tmsecure-*` |
+| Ninguna ruta hacia el panel | Ídem (`br-tmpublic-f → br-tmsecure-f` DROP) y, aunque llegase, el panel pide certificado de cliente |
+| Ni salida a Internet ni al host | DROP `br-tmpublic-f → ens*` e `INPUT -i br-tmpublic-f -j DROP` |
+
+**Demostración (⚠ en la VM):** `sudo docker run --rm --network tm-public-front alpine sh -c 'nc -zv -w3 172.30.40.2 3306; nc -zv -w3 172.30.30.2 443'`
+→ ambos *timeout* (simula un atacante con shell en la red de la web pública).
 
 | Decisión | Alternativa | Por qué |
 |---|---|---|

@@ -6,7 +6,7 @@ El repositorio original no tenía tests. Se ha creado una suite en dos niveles, 
 ./tests/run-all.sh
 ```
 
-Resultado actual: **20 pruebas unitarias y 32 comprobaciones de integración, todas en verde**.
+Resultado: **20 pruebas unitarias y 34 comprobaciones de integración, todas en verde** (34 desde que se añadió el bloque 0 de mTLS; comprobado el 12-dic en un laboratorio local con la misma imagen y compose. Los unitarios no cambian: no se tocó el código PHP que prueban).
 ⚠ PENDIENTE: guardar la salida completa en `evidencias/12-tests/run-all-AAAAMMDD.txt` (sin la contraseña: el script la pide de forma interactiva y no la imprime).
 
 ## 8.1 Pruebas unitarias (PHPUnit 11.5)
@@ -23,13 +23,14 @@ acceso a red ni a la BD, y sin escribir como root en el repo.
 
 ## 8.2 Pruebas de integración (HTTP, `tests/Integration/http-integration.sh`)
 
-Contra la aplicación desplegada (`TM_BASE_URL`, por defecto `http://192.168.57.10:8082`), con la BD
+Contra la aplicación desplegada (`TM_BASE_URL`, por defecto `https://192.168.57.10:8443`), usando el certificado de cliente de `deploy/secure/pki/` (`TM_PKI_DIR`, `TM_CLIENT`, por defecto `admin`), con la BD
 real del entorno seguro. Usan `curl` con *cookie jar*: es como lo vería un navegador.
 
 | Bloque | Comprueba | Relación con la auditoría |
 |---|---|---|
+| 0 | Sin certificado de cliente la conexión se rechaza y no llega ninguna respuesta HTTP; el puerto no responde por HTTP plano | Req. 6 |
 | 1 | `panel`, `subir`, `presupuesto`, `info` sin sesión → `302` a `login.php` | H-09, H-10 |
-| 2 | Cookie `TMSECURESESSID` con `HttpOnly` y `SameSite=Strict`; token CSRF en el formulario | H-12 |
+| 2 | Cookie `TMSECURESESSID` con `Secure`, `HttpOnly` y `SameSite=Strict`; token CSRF en el formulario | H-12 |
 | 3 | Login POST sin token CSRF → `403` | CSRF |
 | 4 | `email=' OR 1=1 -- ` → "Credenciales incorrectas" (no entra) | **Reintento del exploit H-01** |
 | 5 | Mismo código y mensaje para cuenta existente e inexistente | Enumeración de usuarios |
@@ -47,6 +48,7 @@ real del entorno seguro. Usan `curl` con *cookie jar*: es como lo vería un nave
 | SQLi de segundo orden y XSS almacenado en el panel (H-04, H-06) a nivel HTTP | Requiere escribir una nota y releer el panel | ⚠ Añadir: nota con `<script>` → el HTML devuelto contiene `&lt;script&gt;` |
 | Consultas reales a BD en unitarios | El código es procedural y abre la conexión en `db.php` al incluirse; para aislarlo habría que refactorizar a funciones que reciban la conexión | La integración sí pasa por la BD real |
 | Bastionado de Apache (cabeceras, métodos, timeouts) | Es configuración, no código | Comprobaciones de [05](05-bastionado.md) (ver script propuesto `capturar.sh`) |
+| La web pública | Es estática; se prueba con las comprobaciones de [05 §5.2](05-bastionado.md#52-web-pública-tm-public-web) | — |
 | Red y firewall | Fuera del alcance de PHPUnit | Pruebas de [06](06-docker-vs-firewall.md) desde Kali y el host |
 | Fuerza bruta en login / limitación de intentos | No hay limitación implementada | Se documenta como mejora (p. ej. `mod_evasive` o contador en BD) |
 | Rendimiento, concurrencia, carga | No es objetivo del trabajo | — |

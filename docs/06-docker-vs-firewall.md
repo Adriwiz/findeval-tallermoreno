@@ -2,6 +2,9 @@
 
 > "No lo busques en Google: PRUÉBALO y enséñame."
 
+> Nota: el experimento se hizo cuando la web segura estaba en `:8082` por HTTP. Con el panel ya
+> en `:8443` con mTLS el resultado es el mismo: el filtrado depende de `DOCKER-USER`, no de `INPUT`.
+
 ## 6.1 Pregunta
 
 Si la política de `INPUT` es `DROP` y un puerto **no** está permitido, ¿un puerto publicado con
@@ -58,7 +61,8 @@ sudo systemctl restart taller-moreno-firewall.service && sudo cp /tmp/compose.ba
 
 | Cambio que puede pedir el profesor | Cómo se hace | Cómo se demuestra |
 |---|---|---|
-| "Abre la web segura a Kali" | `sudo iptables -I DOCKER-USER 12 -i ens37 -o br-tmsecure-f -s 192.168.56.20 -p tcp --dport 80 -m conntrack --ctorigdstport 8082 -j ACCEPT` y publicar también en `.56.10` | `curl` desde Kali → 200 |
+| "Abre el panel a Kali" | `sudo iptables -I DOCKER-USER 12 -i ens37 -o br-tmsecure-f -s 192.168.56.20 -p tcp --dport 443 -m conntrack --ctorigdstport 8443 -j ACCEPT` y publicar también en `.56.10:8443` | Desde Kali **sin** certificado: llega al puerto pero el handshake falla (la segunda barrera sigue); con certificado: 200 |
+| "Cierra la web pública" | `sudo docker compose -f deploy/public/compose.yaml stop` o quitar su ACCEPT | `curl` desde Kali → timeout; el panel sigue funcionando |
 | "Ciérrala otra vez" | `sudo iptables -D DOCKER-USER 12` | `curl` → timeout; `iptables -L DOCKER-USER -v` muestra el contador del DROP subiendo |
 | "Haz que sea permanente" | Añadir la regla al script y `systemctl restart taller-moreno-firewall` | Reiniciar y repetir |
 | "Cambia el puerto" | `ports:` en `compose.yaml` + `ctorigdstport` en la regla | `ss -ltnp` + `curl` |

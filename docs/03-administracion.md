@@ -7,6 +7,8 @@
 | SSH | `192.168.57.10:22` (solo MGMT) | Lo que permita `TM-HOST-INPUT` ⚠ | `05-firewall-definitivo.txt`, sección SSH (`ss -ltnp`) |
 | Web segura (login + panel) | `192.168.57.10:8082` (solo MGMT), HTTP | Solo `192.168.57.1` | `04-publicacion-final.txt`, `DOCKER-USER` regla 12 |
 
+(Tabla del estado de la VM el 07-dic. El repo ya pasa el panel a `:8443` con mTLS, §3.3.)
+
 Es decir: **el filtrado por red ya está** (requisito 4, primera mitad). Lo que falta es la
 **verificación adicional** del requisito 4 y el 6: hoy, desde el host de gestión, cualquiera que
 use ese PC ve el formulario de login por HTTP plano.
@@ -52,51 +54,38 @@ presenta un certificado firmado por nuestra CA: no llega ni una línea de HTML, 
 se ve. Se hace en Apache, antes de PHP: aunque el código del login tuviera un fallo, sin
 certificado no se llega a ejecutar.
 
-### Pasos (⚠ PENDIENTE de implementar)
+### Implementación (en el repo, probada en laboratorio local; ⚠ falta aplicarla en la VM)
+
+| Fichero | Qué hace |
+|---|---|
+| `deploy/secure/pki/generar-pki.sh` | Crea la CA "Taller Moreno Admin CA", el certificado del servidor (SAN `IP:192.168.57.10`) y un certificado de cliente `clientAuth` de 180 días, exportado a `.p12` con contraseña. Las claves no se versionan (`.gitignore`) |
+| `deploy/secure/app/admin-ssl.conf` | VirtualHost `*:443`: solo TLS 1.2/1.3 con suites ECDHE+AEAD, `SSLVerifyClient require`, `SSLVerifyDepth 1`, HSTS y log con el CN del certificado de cada petición |
+| `deploy/secure/app/Dockerfile` | `a2enmod ssl`, quita el VirtualHost y el `Listen` del puerto 80 (solo existe 443), desactiva `autoindex`, `status` y `negotiation`. Lleva un certificado **provisional** solo para que `apachectl configtest` valide la configuración al construir; la clave de su CA se borra, así que si faltaran los certificados reales ningún cliente podría entrar (falla en cerrado) |
+| `deploy/secure/compose.yaml` | Publica `192.168.57.10:8443:443` y monta `pki/ca.crt`, `server.crt`, `server.key` de solo lectura |
+
+Resultados en el laboratorio local (12-dic, misma imagen y compose, puerto local):
+
+| Prueba | Resultado |
+|---|---|
+| `curl --cacert ca.crt https://…/login.php` (sin certificado) | `tlsv13 alert certificate required`, **sin respuesta HTTP** |
+| Ídem forzando TLS 1.2 | `alert handshake failure` |
+| Certificado autofirmado de otra CA | `alert unknown ca` |
+| `curl --cert admin.crt --key admin.key …` | `200`, cabeceras de seguridad + HSTS, cookie `secure; HttpOnly; SameSite=Strict` |
+| HTTP plano al 8443 | `400` (Apache no sirve nada por HTTP) |
+| Log de Apache | `"HEAD /login.php" 200 cert="admin"`: cada acceso queda atribuido a un certificado |
+
+Pasos en la VM:
 
 ```bash
-# En TALLER01, fuera del repo (las claves privadas NO se versionan: *.key y *.pem están en .gitignore)
-mkdir -p ~/pki-tallermoreno && cd ~/pki-tallermoreno && umask 077
-# 1. CA propia del taller
-openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes \
-  -keyout ca.key -out ca.crt -subj "/CN=Taller Moreno Admin CA"
-# 2. Certificado de servidor para el panel
-openssl req -newkey rsa:3072 -nodes -keyout server.key -out server.csr -subj "/CN=panel.tallermoreno.lab"
-openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 365 -sha256 \
-  -extfile <(printf "subjectAltName=IP:192.168.57.10,DNS:panel.tallermoreno.lab") -out server.crt
-# 3. Certificado de cliente para el administrador (se importa en el navegador del host como .p12)
-openssl req -newkey rsa:3072 -nodes -keyout adrian.key -out adrian.csr -subj "/CN=adrian-admin"
-openssl x509 -req -in adrian.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 180 -sha256 \
-  -extfile <(printf "extendedKeyUsage=clientAuth") -out adrian.crt
-openssl pkcs12 -export -inkey adrian.key -in adrian.crt -certfile ca.crt -out adrian.p12
+cd ~/proyectos/findeval-tallermoreno/deploy/secure
+./pki/generar-pki.sh adrian            # pide la contraseña del .p12
+sudo docker compose up -d --build
+# Copiar adrian.p12 y ca.crt al host Windows (scp desde el host) e importarlos en el navegador:
+#   adrian.p12 → certificados personales;  ca.crt → entidades de certificación raíz de confianza
 ```
 
-VirtualHost del panel (`deploy/secure/app/admin-ssl.conf`, montando `server.crt`, `server.key`
-y `ca.crt` como secretos de solo lectura):
-
-```apache
-<VirtualHost *:443>
-    ServerName panel.tallermoreno.lab
-    SSLEngine on
-    SSLProtocol -all +TLSv1.2 +TLSv1.3        # Sin SSLv3/TLS1.0/1.1 (vulnerables)
-    SSLCertificateFile    /run/secrets/server.crt
-    SSLCertificateKeyFile /run/secrets/server.key
-    SSLCACertificateFile  /run/secrets/ca.crt
-    SSLVerifyClient require                   # Sin certificado de cliente válido: no hay respuesta HTTP
-    SSLVerifyDepth 1
-    Header always set Strict-Transport-Security "max-age=31536000"
-</VirtualHost>
-```
-
-En el Dockerfile: `a2enmod ssl` y en `compose.yaml` publicar `192.168.57.10:8443:443` en lugar de `:8082:80`
-(y actualizar `ctorigdstport` de la regla 12).
-
-**Prueba a guardar en `evidencias/10-mtls/`:**
-
-```bash
-curl -vk https://192.168.57.10:8443/login.php                     # → handshake failure / alert certificate required
-curl -vk --cert adrian.crt --key adrian.key https://192.168.57.10:8443/login.php   # → 200 y el formulario
-```
+Pruebas a guardar en `evidencias/10-mtls/`: las tres primeras filas de la tabla anterior contra
+`https://192.168.57.10:8443`, la de acceso válido y una captura del navegador pidiendo el certificado.
 
 | Decisión | Alternativa | Por qué |
 |---|---|---|
@@ -104,18 +93,15 @@ curl -vk --cert adrian.crt --key adrian.key https://192.168.57.10:8443/login.php
 | CA propia | Certificado público (Let's Encrypt) | Es una red de laboratorio sin dominio público, y la CA de cliente **tiene** que ser nuestra: queremos que solo valgan los certificados que emitimos nosotros |
 | Validez 180 días para clientes | Sin caducidad | Un certificado perdido deja de valer solo; para revocarlo antes, CRL (`SSLCARevocationFile`) |
 
-## 3.4 Decisión pendiente: qué es "público"
+## 3.4 Qué es "público" (decisión tomada)
 
-El código de Taller Moreno **no tiene ninguna página para clientes**: todas las rutas (`login`,
-`panel`, `subir`, `presupuesto`, `info`, `tarifas`) son del personal. Por eso en el entorno seguro
-hoy no hay nada publicado en LAB-NET, y los requisitos 3, 6 y 7 (que hablan de "servidor público" y
-de "panel") no se pueden demostrar tal cual. Propuesta recomendada:
+El código de Taller Moreno **no tiene ninguna página para clientes**: todas sus rutas son del
+personal. Decisión (Adrian, 12-dic): **web pública estática separada + panel aparte**.
 
 | Pieza | Contenedor | Publicado en | Contiene | Credenciales de BD |
 |---|---|---|---|---|
-| Web pública | `tm-public-web` (Apache, solo estáticos) | `192.168.56.10:8080` (LAB-NET = "Internet") | Página del taller: horario, contacto, tarifas orientativas | **Ninguna**, y no está en `tm-secure-back` |
-| Panel | `tm-secure-web` (el actual) | `192.168.57.10:8443` con mTLS | login, panel, subir, presupuesto, info | Usuario de la app con privilegios mínimos ([04](04-base-de-datos-y-aislamiento.md)) |
+| Web pública | `tm-public-web` (`httpd:2.4`, solo estáticos) | `192.168.56.10:8080` (LAB-NET = "Internet") | Horario, tarifas orientativas (las de `tarifas.php`), cita previa por teléfono | **Ninguna**; su red `tm-public-front` no la comparte nadie |
+| Panel | `tm-secure-web` | `192.168.57.10:8443` con mTLS | login, panel, subir, presupuesto, info | Usuario de la app con privilegios mínimos ([04](04-base-de-datos-y-aislamiento.md)) |
 
-Con esto: el req. 3 se demuestra (lo público se ve desde Kali; la BD y el panel no), el 6 con mTLS, y el 7
-porque comprometer `tm-public-web` no da ni credenciales ni ruta de red hacia la BD ni hacia el panel
-(redes distintas + `DOCKER-USER` 3-10 ampliado al nuevo bridge).
+El horario y el texto de la web pública son contenido de ejemplo: cámbialos si quieres.
+Bastionado de la web pública en [05 §5.2](05-bastionado.md#52-web-pública-tm-public-web).

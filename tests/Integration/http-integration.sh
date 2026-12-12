@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-BASE="${TM_BASE_URL:-http://192.168.57.10:8082}"
+BASE="${TM_BASE_URL:-https://192.168.57.10:8443}"
+
+# El panel exige certificado de cliente (mTLS). Rutas por defecto: deploy/secure/pki/
+PKI_DIR="${TM_PKI_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../deploy/secure/pki" && pwd)}"
+TM_CLIENT="${TM_CLIENT:-admin}"
+TLS_BASE=(--cacert "$PKI_DIR/ca.crt")
+[[ -n "${TM_RESOLVE:-}" ]] && TLS_BASE+=(--resolve "$TM_RESOLVE")
+TLS=("${TLS_BASE[@]}" --cert "$PKI_DIR/$TM_CLIENT.crt" --key "$PKI_DIR/$TM_CLIENT.key")
 TMP="$(mktemp -d)"
 JAR="$TMP/cookies.txt"
 BODY="$TMP/body.html"
@@ -59,7 +66,7 @@ assert_body() {
 }
 
 request() {
-    curl -sS --max-time 10 \
+    curl -sS --max-time 10 "${TLS[@]}" \
         -b "$JAR" -c "$JAR" \
         -D "$HEADERS" -o "$BODY" \
         -w '%{http_code}' "$@"
@@ -89,10 +96,30 @@ printf '%s' "$PASSWORD" > "$PASSFILE"
 unset PASSWORD
 
 echo
+echo "===== 0. VERIFICACION ADICIONAL (CERTIFICADO DE CLIENTE) ====="
+
+# Sin certificado no debe llegar ninguna respuesta HTTP: ni siquiera el login (requisito 6)
+if CODE=$(curl -sS --max-time 10 "${TLS_BASE[@]}" -o /dev/null -w '%{http_code}' "$BASE/login.php" 2>/dev/null); then
+    fail "Sin certificado de cliente el servidor respondió (HTTP $CODE)"
+else
+    pass "Sin certificado de cliente no se ve ni el login (handshake TLS rechazado)"
+fi
+
+if [[ "$BASE" == https://* ]]; then
+    HTTP_BASE="http://${BASE#https://}"
+    if CODE=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$HTTP_BASE/login.php" 2>/dev/null) \
+       && [[ "$CODE" =~ ^[23] ]]; then
+        fail "El panel responde por HTTP plano (HTTP $CODE)"
+    else
+        pass "El panel no responde por HTTP plano"
+    fi
+fi
+
+echo
 echo "===== 1. ACCESO SIN AUTENTICAR ====="
 
 for route in panel.php subir.php presupuesto.php info.php; do
-    CODE=$(curl -sS --max-time 10 \
+    CODE=$(curl -sS --max-time 10 "${TLS[@]}" \
         -D "$HEADERS" -o /dev/null \
         -w '%{http_code}' "$BASE/$route")
 
@@ -112,9 +139,10 @@ CODE=$(request "$BASE/login.php")
 assert_code 200 "$CODE" "Carga del formulario de login"
 
 if grep -qi 'Set-Cookie: TMSECURESESSID=' "$HEADERS" \
+   && grep -Eqi 'Set-Cookie: TMSECURESESSID=.*; *secure' "$HEADERS" \
    && grep -qi 'HttpOnly' "$HEADERS" \
    && grep -qi 'SameSite=Strict' "$HEADERS"; then
-    pass "Cookie de sesión HttpOnly y SameSite=Strict"
+    pass "Cookie de sesión Secure, HttpOnly y SameSite=Strict"
 else
     fail "Atributos de cookie de sesión"
 fi

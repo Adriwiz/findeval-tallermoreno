@@ -5,6 +5,8 @@ aun así se documenta qué pasa si falla cada pieza, porque es parte del diseño
 
 | Falla | Qué se pierde | Qué NO se pierde | Recuperación | Cómo se demuestra |
 |---|---|---|---|---|
+| Contenedor `tm-public-web` | La web pública (horario y tarifas) | Todo el panel y la BD: no dependen de ella | `restart: unless-stopped` | `sudo docker kill tm-public-web` → el panel sigue en `:8443` |
+| Certificado de cliente perdido o caducado | Acceso al panel desde ese navegador | Servicio y datos; el resto de certificados | Emitir otro con `generar-pki.sh` (la CA se guarda fuera de la VM) | — |
 | Contenedor `tm-secure-web` (proceso muere) | La web segura durante unos segundos | Datos (BD y fotos en volúmenes); entorno vulnerable | `restart: unless-stopped` lo relanza solo | `sudo docker kill tm-secure-web; sleep 5; sudo docker ps` → vuelve a `Up` |
 | Contenedor `tm-secure-db` | Login y panel: `db.php` devuelve **500 "Servicio temporalmente no disponible"** sin detalles; `info.php` responde 503 | Los datos (volumen `tm-secure-db-data`); la web sigue sirviendo y no filtra el error | Docker reinicia la BD; la web reconecta en la siguiente petición | `sudo docker stop tm-secure-db` + `curl` al login → 500 genérico; `docker logs tm-secure-web` muestra el error real |
 | Volumen de BD corrupto o borrado | **Todos los datos** del taller | El código y la configuración (en Git) | ⚠ No hay copia de seguridad todavía. Propuesta: `mariadb-dump` diario a `/var/backups/tallermoreno/` vía `systemd timer`, fuera del volumen | — |

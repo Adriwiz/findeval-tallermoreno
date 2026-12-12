@@ -7,13 +7,15 @@ datos. La opción A pide "Apache + MySQL en 1 VM". En la VM se despliegan **dos 
 
 | Entorno | Para qué | Dónde se publica | Código |
 |---|---|---|---|
-| **Seguro** (`deploy/secure`) | El entorno "de producción" del cliente: código corregido y bastionado | `192.168.57.10:8082` (red de gestión) | `deploy/secure/app/` |
+| **Público** (`deploy/public`) | Web del taller para clientes: horario, tarifas, contacto. Solo HTML/CSS | `192.168.56.10:8080` (LAB-NET = "Internet") | `deploy/public/site/` |
+| **Seguro** (`deploy/secure`) | Panel del personal: código corregido y bastionado (login, citas, fotos, presupuestos) | `192.168.57.10:8443` HTTPS + certificado de cliente (red de gestión) | `deploy/secure/app/` |
 | **Vulnerable** (`deploy/vulnerable`) | Copia del original, para reproducir los exploits de la auditoría y comprobar que en el seguro fallan | `192.168.56.10:8081` (red de laboratorio, solo Kali) | `deploy/vulnerable/app/` |
 
-Cada entorno es un `compose.yaml` con dos servicios:
+Cada entorno es un `compose.yaml` propio (el público, un solo servicio; los otros dos, web + BD):
 
 | Servicio | Imagen | Contenedor | Redes |
 |---|---|---|---|
+| web (público) | `tm-public-web:local` (`FROM httpd:2.4`) | `tm-public-web` | `tm-public-front` |
 | web (seguro) | `tm-secure-web:local` (`FROM php:8.3-apache`) | `tm-secure-web` | `tm-secure-front`, `tm-secure-back` |
 | db (seguro) | `mariadb:11.4` | `tm-secure-db` | `tm-secure-back` (interna) |
 | web (vulnerable) | `tm-vulnerable-web:local` (`FROM php:8.3-apache`) | `tm-vulnerable-web` | `tm-vuln-front`, `tm-vuln-back` |
@@ -31,6 +33,8 @@ Cada entorno es un `compose.yaml` con dos servicios:
 
 | Decisión | Alternativa descartada | Por qué |
 |---|---|---|
+| **Web pública estática separada del panel** | Publicar el login en Internet; hacer una cita previa pública en PHP | El código original solo tiene páginas para el personal. Lo que el cliente necesita ver (horario, tarifas, contacto) es información fija: sin PHP ni BD no hay nada que inyectar ni credenciales que robar, y comprometerla no da camino hacia el panel ni la BD (req. 7). Un formulario público en PHP sería más realista pero añade superficie, código y tests |
+| **Imagen `httpd:2.4` con un `httpd.conf` propio y mínimo** para la web pública | Reutilizar la imagen PHP | 9 módulos cargados, nada que ejecute código. Contenedor `read_only`, `cap_drop: ALL` (solo los 3 permisos para abrir el puerto 80 y bajar a `www-data`) |
 | **Una VM** para la aplicación | Separar web y BD en dos VMs | La opción A define Apache + MySQL en 1 VM. Con 16 GB en el host y Kali (3 GB) levantado a la vez, una segunda VM de BD dejaría al host sin margen. El aislamiento entre web y BD se consigue con redes Docker separadas (la de BD `internal: true`) y reglas en `DOCKER-USER`, que se pueden demostrar en vivo. El coste es que la VM es punto único de fallo (ver [07](07-analisis-de-fallos.md)). |
 | **Ubuntu Server 24.04 LTS** | Debian 12, Rocky | LTS con soporte hasta 2029, paquetes de Docker oficiales, sin entorno gráfico (menos superficie y menos RAM). Es además el sistema que pide el README del proyecto para el despliegue ("Apache en Ubuntu"). |
 | **Docker** (Engine + Compose) | Apache, PHP y MariaDB instalados directamente en el sistema | 1) Permite tener **dos versiones de la misma app** (vulnerable y corregida) en la misma VM sin que compartan PHP, Apache, usuarios de BD ni ficheros. 2) La configuración de bastionado está en ficheros versionados (`Dockerfile`, `apache-hardening.conf`, `php-hardening.ini`) que se reconstruyen igual cada vez; en la defensa un cambio pedido se aplica con `docker compose up -d --build`. 3) Límites por contenedor (`mem_limit`, `pids_limit`, `no-new-privileges`) que en una instalación nativa costarían más. **Contra:** Docker manipula iptables y puede saltarse el firewall del host; por eso existe el experimento de [06](06-docker-vs-firewall.md) y las reglas en `DOCKER-USER`. |
