@@ -26,6 +26,10 @@ Se han confirmado **12 hallazgos**, de los cuales **4 son críticos** y explotab
 credenciales. Todos se han reproducido con prueba de concepto en el laboratorio; no se
 reporta ningún hallazgo sin evidencia.
 
+**Estado de la remediación:** los 12 hallazgos están corregidos en `deploy/secure/` del fork
+y **verificados reejecutando cada exploit contra ambas versiones** (vulnerable → explota;
+segura → bloqueado). La matriz de verificación está en el apartado 3.
+
 | ID | Hallazgo | Severidad | ¿Requiere autenticación? |
 |----|----------|-----------|--------------------------|
 | H-01 | Inyección SQL en el login (bypass de autenticación + exfiltración) | **Crítica** | No |
@@ -97,7 +101,7 @@ lo que incumple de lleno el requisito 7 del enunciado. La causa de fondo es arqu
   $stmt->bind_param('ss', $_POST['email'], $hash);
   $stmt->execute();
   ```
-  (y ver **H-07** para el hash). Se aplicará en el fork; se referenciará el commit correspondiente.
+  (y ver **H-07** para el hash). Aplicado en `deploy/secure/app/login.php` (ver apartado 3).
 - **Verificación:** repetir ambos payloads tras el parche. El bypass debe devolver
   "Credenciales incorrectas" (sin `302` a `panel.php`) y el `EXTRACTVALUE` no debe provocar
   ningún error SQL ni filtrar datos.
@@ -301,30 +305,64 @@ lo que incumple de lleno el requisito 7 del enunciado. La causa de fondo es arqu
 
 ---
 
-## 3. Remediación y trazabilidad en el fork
+## 3. Remediación y verificación
 
-Los parches de código se aplican en el fork `Adriwiz/findeval-tallermoreno` (el repositorio
-original no se toca), un commit por hallazgo, y este informe se actualizará para referenciar el
-hash de cada commit:
+Los 12 hallazgos están corregidos en `deploy/secure/` del fork `Adriwiz/findeval-tallermoreno`
+(el repositorio original no se toca). La versión vulnerable se conserva en `deploy/vulnerable/`
+para poder reejecutar cada exploit contra ambas.
 
-| Hallazgo | Corrección | Commit |
-|----------|------------|--------|
-| H-01 | Consultas preparadas en el login | *(pendiente de referenciar)* |
-| H-02 | Validación de subida + `uploads/` sin ejecución | *(pendiente)* |
-| H-03 | Lista blanca + `realpath()` en presupuestos | *(pendiente)* |
-| H-04 | Consultas preparadas en el panel | *(pendiente)* |
-| H-05 | Eliminar `sid` por GET + `session_regenerate_id` | *(pendiente)* |
-| H-06 | `htmlspecialchars` en todas las salidas + CSP | *(pendiente)* |
-| H-07 | `password_hash`/`password_verify` | *(pendiente)* |
-| H-08 | Secretos fuera del repo (entorno) | *(pendiente)* |
-| H-09 | `session_start()` + verificación centralizada | *(pendiente)* |
-| H-10 | Retirar `info.php` | *(pendiente)* |
-| H-11 | `display_errors = Off` | *(pendiente)* |
-| H-12 | Flags de cookie seguros | *(pendiente)* |
+### 3.1 Matriz de verificación (re-test contra ambas versiones)
 
-> Coordinación: Adrian ya mantiene en local una versión corregida del fork. Para no duplicar
-> trabajo, este informe deja propuesta la corrección y la verificación de cada hallazgo; los
-> hashes se completan cuando los commits del fork estén publicados.
+Cada exploit se reejecutó en el laboratorio contra la versión vulnerable y la segura. "Explota"
+= la prueba de concepto tiene éxito; "Bloqueado" = la misma petición es rechazada.
+
+| Hallazgo | Vulnerable | Segura | Evidencia de la verificación |
+|----------|-----------|--------|------------------------------|
+| H-01 bypass login | **Explota** (`302 → panel.php`) | **Bloqueado** (`200`, "Credenciales incorrectas", incluso con token CSRF válido) | prepared statement + `password_verify` |
+| H-01 exfiltración error-based | **Explota** (filtra el hash) | **Bloqueado** (sin fuga; además `display_errors=Off`) | H-01 + H-11 |
+| H-02 subida webshell `.php` | **Explota** (RCE, `id`) | **Bloqueado** ("Formato no permitido"; 0 ficheros en `uploads/`) | validación `finfo` + nombre aleatorio |
+| H-03 traversal `?f=../config.php` | **Explota** (filtra `DB_PASS`) | **Bloqueado** (`302 → login`; lista blanca + `realpath`) | H-03 + control de acceso |
+| H-04 SQLi en panel (`estado=...`) | **Explota** (escribe `observaciones`) | **Bloqueado** (cita intacta; estado fuera de la lista rechazado) | prepared statement + lista blanca |
+| H-05 session fixation `?sid=` | **Explota** (`Set-Cookie: PHPSESSID=ATACANTEFIJO`) | **Bloqueado** (ignora el `sid`, id nuevo aleatorio) | `use_strict_mode` + `regenerate_id` |
+| H-06 XSS almacenado (`<script>`) | **Explota** (se ejecuta) | **Bloqueado** (sale escapado `&lt;script&gt;`) | `htmlspecialchars` en toda salida |
+| H-07 MD5 | **Explota** (`e10adc…` = `123456`) | **Bloqueado** (bcrypt `$2y$`, contraseñas rotadas) | `password_hash`/`password_verify` |
+| H-08 secretos en repo | Literales en `config.php` | **Corregido** (vía `getenv`) | secretos por entorno |
+| H-09 falta `session_start()` | Panel inaccesible / gate nominal | **Corregido** (login legítimo llega al panel) | `secure_session_start` + `require_login` |
+| H-10 `info.php` phpinfo | **Explota** (`200`, phpinfo) | **Bloqueado** (`302 → login`, sin phpinfo) | página de estado autenticada |
+| H-11 `display_errors` | Errores en pantalla | **Corregido** (`display_errors=Off`, `log_errors`) | `php-hardening.ini` + `db.php` |
+| H-12 cookies inseguras | Sin flags | **Corregido** (`HttpOnly; SameSite=Strict`; `Secure` bajo HTTPS) | `session_set_cookie_params` |
+
+> Nota de laboratorio: para ejercitar los endpoints autenticados de la versión segura (H-02,
+> H-04, H-06) se fijó una contraseña de prueba conocida en la base de datos del laboratorio; la
+> contraseña real del fork es una nueva y robusta (ya no es `123456`). El flag `Secure` de la
+> cookie solo se activa bajo HTTPS por diseño (`secure_session_start`), por lo que en el
+> laboratorio en HTTP aparece sin él; con TLS delante (requisito de despliegue) se activa.
+
+### 3.2 Trazabilidad fuente → corrección
+
+Las correcciones llegaron al fork en el commit `5db14f1` (rama `trabajo-local`), que añade los
+árboles `deploy/secure/` y `deploy/vulnerable/`. La tabla mapea cada hallazgo con el fichero y
+el mecanismo concreto que lo corrige en `deploy/secure/app/`.
+
+| Hallazgo | Corrección y ubicación en `deploy/secure/app/` | Commit |
+|----------|-------------------------------------------------|--------|
+| H-01 | `login.php` — `prepare()`/`bind_param` + `password_verify` | `5db14f1` |
+| H-02 | `subir.php` — `finfo` MIME, lista blanca, nombre aleatorio, `UPLOAD_DIR` fuera del webroot; `apache-hardening.conf` (sin ejecución en `uploads`) | `5db14f1` |
+| H-03 | `presupuesto.php` — lista blanca + `realpath()` con comprobación de contención | `5db14f1` |
+| H-04 | `panel.php` — `prepare()`/`bind_param`, `FILTER_VALIDATE_INT`, lista blanca de estados | `5db14f1` |
+| H-05 | `login.php` + `security.php` — sin `sid` por GET, `session_regenerate_id(true)`, `use_strict_mode` | `5db14f1` |
+| H-06 | `panel.php` (y resto) — `e()` (`htmlspecialchars`) en toda salida; CSP en `apache-hardening.conf` | `5db14f1` |
+| H-07 | `login.php` + `db-init/01-setup.sql` — `password_hash`/`password_verify`, `needs_rehash`, hashes bcrypt | `5db14f1` |
+| H-08 | `config.php` — secretos vía `getenv`; `compose.yaml` los inyecta por entorno | `5db14f1` |
+| H-09 | `security.php` — `secure_session_start()` + `require_login()` en todas las páginas | `5db14f1` |
+| H-10 | `info.php` — sustituido por un estado del servicio autenticado, sin `phpinfo()` | `5db14f1` |
+| H-11 | `php-hardening.ini` + `db.php` — `display_errors=Off`, `log_errors`, `mysqli_report` | `5db14f1` |
+| H-12 | `security.php` + `php-hardening.ini` — `HttpOnly`, `SameSite=Strict`, `Secure` bajo HTTPS | `5db14f1` |
+
+> Nota sobre el formato de los commits: las correcciones llegaron al fork en un único commit
+> (`5db14f1`). Si para la defensa se prefiere una historia de "un commit por hallazgo", puede
+> reconstruirse una rama con la serie de commits (misma versión final), referenciando aquí el
+> hash de cada uno.
 
 ---
 
@@ -352,6 +390,8 @@ en DROP, segmentación gestión/pública, BD no publicada), que justifica cada u
 
 - **Cubre:** revisión manual completa del código de la aplicación (12 ficheros) y verificación
   dinámica con PoC de los 12 hallazgos.
+- **Verificación:** cada hallazgo se reejecutó contra las versiones vulnerable y segura
+  (apartado 3.1); la remediación está confirmada, no solo propuesta.
 - **No cubre (y se documenta aparte):** bastionado de Apache y del sistema operativo, reglas de
   firewall y segmentación de red, hardening de MariaDB y pruebas de carga/disponibilidad. El
   comportamiento de los puertos publicados por Docker frente al firewall se prueba y documenta
