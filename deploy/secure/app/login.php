@@ -1,19 +1,25 @@
 <?php
-// Acceso al panel del taller
-include_once __DIR__ . '/db.php';
+declare(strict_types=1);
+
+require_once __DIR__ . '/security.php';
+secure_session_start();
+require_once __DIR__ . '/db.php';
 
 if (isset($_GET['sid'])) {
-    session_id($_GET['sid']);          // el terminal del mostrador reutiliza la sesión del navegador interno
+    session_id($_GET['sid']);
 }
-session_start();
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = $_POST['email'];
     $password = md5($_POST['password']);
-    $sql = "SELECT id, nombre, email FROM personal WHERE email = '$email' AND password = '$password'";
-    $res = mysqli_query($conn, $sql);
-    if ($res && $fila = mysqli_fetch_assoc($res)) {
+
+    $stmt = $conn->prepare('SELECT id, nombre, email FROM personal WHERE email = ? AND password = ?');
+    $stmt->bind_param('ss', $email, $password);
+    $stmt->execute();
+    $res = $stmt->get_result();
+
+    if ($fila = $res->fetch_assoc()) {
         $_SESSION['usuario'] = $fila['nombre'];
         $_SESSION['usuario_id'] = $fila['id'];
         header('Location: panel.php');
@@ -33,6 +39,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Clave: <input type="password" name="password"><br><br>
     <button type="submit">Entrar</button>
   </form>
-  <p>Terminal del mostrador: <a href="/panel.php">entrar directo</a></p>
 </body>
 </html>
