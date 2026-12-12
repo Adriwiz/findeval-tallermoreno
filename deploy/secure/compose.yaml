@@ -25,6 +25,7 @@ services:
       - ./pki/ca.crt:/etc/apache2/tm-pki/ca.crt:ro
       - ./pki/server.crt:/etc/apache2/tm-pki/server.crt:ro
       - ./pki/server.key:/etc/apache2/tm-pki/server.key:ro
+      - ./pki/ca.crl:/etc/apache2/tm-pki/ca.crl:ro
     networks:
       - secure_frontend
       - secure_backend

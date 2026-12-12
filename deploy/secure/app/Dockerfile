@@ -24,7 +24,10 @@ RUN mkdir -p /etc/apache2/tm-pki && cd /etc/apache2/tm-pki \
        -keyout /tmp/ca.key -out ca.crt 2>/dev/null \
     && openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=provisional" \
        -keyout server.key -out server.crt 2>/dev/null \
-    && rm -f /tmp/ca.key && chmod 0600 server.key
+    && printf '[ca]\ndefault_ca=c\n[c]\ndatabase=/tmp/idx\ncrlnumber=/tmp/crln\ndefault_md=sha256\ndefault_crl_days=1\n' > /tmp/ca.cnf \
+    && : > /tmp/idx && echo 01 > /tmp/crln \
+    && openssl ca -config /tmp/ca.cnf -gencrl -cert ca.crt -keyfile /tmp/ca.key -out ca.crl 2>/dev/null \
+    && rm -f /tmp/ca.key /tmp/ca.cnf /tmp/idx* /tmp/crln* && chmod 0600 server.key
 
 RUN a2enconf tm-directory-index tm-hardening \
     && a2ensite tm-admin-ssl \

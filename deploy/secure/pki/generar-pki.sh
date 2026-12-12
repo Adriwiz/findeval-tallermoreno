@@ -14,6 +14,20 @@ PANEL_IP="${PANEL_IP:-192.168.57.10}"
 PANEL_DNS="${PANEL_DNS:-panel.tallermoreno.lab}"
 
 if [[ ! -f ca.key ]]; then
+    # Base de datos mínima de la CA para poder revocar certificados (CRL)
+    cat > ca.cnf <<'CNF'
+[ ca ]
+default_ca = tm_ca
+[ tm_ca ]
+database         = index.txt
+crlnumber        = crlnumber
+certificate      = ca.crt
+private_key      = ca.key
+default_md       = sha256
+default_crl_days = 365
+CNF
+    : > index.txt
+    echo 1000 > crlnumber
     openssl req -x509 -newkey rsa:3072 -sha256 -days 730 -nodes \
         -keyout ca.key -out ca.crt -subj "/O=Taller Moreno/CN=Taller Moreno Admin CA" \
         -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
@@ -43,8 +57,12 @@ P12_OPTS=()
 openssl pkcs12 -export -inkey "${CLIENTE}.key" -in "${CLIENTE}.crt" -certfile ca.crt \
     -name "Taller Moreno - ${CLIENTE}" -out "${CLIENTE}.p12" "${P12_OPTS[@]}"
 
-# Apache (root en el contenedor) lee estos tres ficheros al arrancar
-chmod 0644 ca.crt server.crt
+# Lista de revocación (CRL). Apache la exige: sin ella no arranca el panel.
+# Para revocar un cliente:  ./revocar-cliente.sh <nombre>
+openssl ca -config ca.cnf -gencrl -out ca.crl 2>/dev/null
+
+# Apache (root en el contenedor) lee estos ficheros al arrancar
+chmod 0644 ca.crt server.crt ca.crl
 chmod 0600 server.key
 
 echo "Listo: ca.crt, server.crt, server.key y ${CLIENTE}.p12"

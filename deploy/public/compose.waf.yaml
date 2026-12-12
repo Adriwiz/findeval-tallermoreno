@@ -1,0 +1,33 @@
+# CAPA EXTRA (para la defensa): WAF ModSecurity + OWASP CRS delante de la web pública.
+# Uso:   sudo docker compose -f compose.yaml -f compose.waf.yaml up -d
+# Quitar: sudo docker compose -f compose.yaml up -d --remove-orphans
+# El WAF pasa a ser lo único publicado; la web estática queda detrás, sin puerto propio.
+# Ojo firewall: el destino tras el DNAT pasa a ser el WAF en el puerto 8080 (no la web en el 80):
+# en la regla ACCEPT de la web pública cambiar "--dport 80" por "--dport 8080".
+services:
+  web:
+    ports: !reset []
+
+  waf:
+    image: owasp/modsecurity-crs:apache
+    container_name: tm-public-waf
+    depends_on:
+      - web
+    environment:
+      BACKEND: http://tm-public-web:80
+      PARANOIA: "1"
+      BLOCKING_PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      SERVER_TOKENS: Prod
+      SERVER_SIGNATURE: "Off"
+    ports:
+      - "192.168.56.10:8080:8080"
+    networks:
+      - public_frontend
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 100
+    restart: unless-stopped

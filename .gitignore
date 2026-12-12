@@ -24,3 +24,4 @@ vendor/
 # PKI del panel (solo se versiona el script que la genera)
 deploy/secure/pki/*
 !deploy/secure/pki/generar-pki.sh
+!deploy/secure/pki/revocar-cliente.sh
