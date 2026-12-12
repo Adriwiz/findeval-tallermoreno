@@ -21,6 +21,11 @@ function secure_session_start(): void
     }
 }
 
+function e(mixed $value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 function require_login(): void
 {
     secure_session_start();

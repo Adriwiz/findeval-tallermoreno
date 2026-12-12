@@ -43,18 +43,18 @@ $citas = $result->fetch_all(MYSQLI_ASSOC);
 <html lang="es">
 <head><meta charset="utf-8"><title>Panel de citas — Taller Moreno</title></head>
 <body>
-  <h2>Citas de la semana — bienvenido, <?php echo $_SESSION['usuario']; ?></h2>
+  <h2>Citas de la semana — bienvenido, <?php echo e($_SESSION['usuario']); ?></h2>
   <table border="1" cellpadding="6">
     <tr><th>Fecha</th><th>Cliente</th><th>Matrícula</th><th>Tipo</th><th>Precio</th><th>Estado</th><th>Observaciones</th></tr>
     <?php foreach ($citas as $fila) { ?>
     <tr>
-      <td><?php echo $fila['fecha']; ?></td>
-      <td><?php echo $fila['cliente']; ?></td>
-      <td><?php echo $fila['matricula']; ?></td>
-      <td><?php echo $fila['tipo']; ?></td>
-      <td><?php echo calcular_precio($fila['tipo'], 60, 2); ?> EUR</td>
-      <td><?php echo $fila['estado']; ?></td>
-      <td><?php echo $fila['observaciones']; ?></td>
+      <td><?php echo e($fila['fecha']); ?></td>
+      <td><?php echo e($fila['cliente']); ?></td>
+      <td><?php echo e($fila['matricula']); ?></td>
+      <td><?php echo e($fila['tipo']); ?></td>
+      <td><?php echo e(calcular_precio($fila['tipo'], 60, 2)); ?> EUR</td>
+      <td><?php echo e($fila['estado']); ?></td>
+      <td><?php echo e($fila['observaciones']); ?></td>
     </tr>
     <?php } ?>
   </table>

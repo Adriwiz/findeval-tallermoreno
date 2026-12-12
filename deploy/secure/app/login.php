@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head><meta charset="utf-8"><title>Acceso — Taller Moreno</title></head>
 <body>
   <h2>Panel del taller — acceso</h2>
-  <?php if ($error) { echo '<p style="color:red">' . $error . '</p>'; } ?>
+  <?php if ($error) { echo '<p style="color:red">' . e($error) . '</p>'; } ?>
   <form method="post" action="login.php">
     Email: <input type="text" name="email"><br><br>
     Clave: <input type="password" name="password"><br><br>

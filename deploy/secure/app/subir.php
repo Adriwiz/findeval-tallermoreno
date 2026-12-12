@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head><meta charset="utf-8"><title>Subir foto — Taller Moreno</title></head>
 <body>
   <h2>Foto del vehiculo</h2>
-  <?php if ($mensaje) { echo '<p>' . $mensaje . '</p>'; } ?>
+  <?php if ($mensaje) { echo '<p>' . e($mensaje) . '</p>'; } ?>
   <form method="post" action="subir.php" enctype="multipart/form-data">
     <input type="hidden" name="MAX_FILE_SIZE" value="5242880">
     <input type="file" name="foto" accept=".jpg,.jpeg,.png,.webp" required>
