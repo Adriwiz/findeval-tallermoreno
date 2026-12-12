@@ -26,6 +26,26 @@ function e(mixed $value): string
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION['csrf_token'];
+}
+
+function require_csrf(): void
+{
+    $submitted = (string)($_POST['csrf_token'] ?? '');
+    $stored = (string)($_SESSION['csrf_token'] ?? '');
+
+    if ($stored === '' || !hash_equals($stored, $submitted)) {
+        http_response_code(403);
+        exit('Solicitud no válida. Recarga la página e inténtalo de nuevo.');
+    }
+}
+
 function require_login(): void
 {
     secure_session_start();
