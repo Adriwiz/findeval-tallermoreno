@@ -340,29 +340,35 @@ Cada exploit se reejecutó en el laboratorio contra la versión vulnerable y la 
 
 ### 3.2 Trazabilidad fuente → corrección
 
-Las correcciones llegaron al fork en el commit `5db14f1` (rama `trabajo-local`), que añade los
-árboles `deploy/secure/` y `deploy/vulnerable/`. La tabla mapea cada hallazgo con el fichero y
-el mecanismo concreto que lo corrige en `deploy/secure/app/`.
+Cada hallazgo tiene su propio commit en la rama `correcciones-por-hallazgo`, que parte de una
+copia del código vulnerable y aplica una corrección por commit hasta llegar exactamente a la
+misma versión que `deploy/secure/` de `trabajo-local` (comprobado: sin diferencias). La tabla
+mapea cada hallazgo con su commit, fichero y mecanismo en `deploy/secure/app/`.
 
 | Hallazgo | Corrección y ubicación en `deploy/secure/app/` | Commit |
 |----------|-------------------------------------------------|--------|
-| H-01 | `login.php` — `prepare()`/`bind_param` + `password_verify` | `5db14f1` |
-| H-02 | `subir.php` — `finfo` MIME, lista blanca, nombre aleatorio, `UPLOAD_DIR` fuera del webroot; `apache-hardening.conf` (sin ejecución en `uploads`) | `5db14f1` |
-| H-03 | `presupuesto.php` — lista blanca + `realpath()` con comprobación de contención | `5db14f1` |
-| H-04 | `panel.php` — `prepare()`/`bind_param`, `FILTER_VALIDATE_INT`, lista blanca de estados | `5db14f1` |
-| H-05 | `login.php` + `security.php` — sin `sid` por GET, `session_regenerate_id(true)`, `use_strict_mode` | `5db14f1` |
-| H-06 | `panel.php` (y resto) — `e()` (`htmlspecialchars`) en toda salida; CSP en `apache-hardening.conf` | `5db14f1` |
-| H-07 | `login.php` + `db-init/01-setup.sql` — `password_hash`/`password_verify`, `needs_rehash`, hashes bcrypt | `5db14f1` |
-| H-08 | `config.php` — secretos vía `getenv`; `compose.yaml` los inyecta por entorno | `5db14f1` |
-| H-09 | `security.php` — `secure_session_start()` + `require_login()` en todas las páginas | `5db14f1` |
-| H-10 | `info.php` — sustituido por un estado del servicio autenticado, sin `phpinfo()` | `5db14f1` |
-| H-11 | `php-hardening.ini` + `db.php` — `display_errors=Off`, `log_errors`, `mysqli_report` | `5db14f1` |
-| H-12 | `security.php` + `php-hardening.ini` — `HttpOnly`, `SameSite=Strict`, `Secure` bajo HTTPS | `5db14f1` |
+| H-01 | `login.php` — `prepare()`/`bind_param` | `8168524` |
+| H-02 | `subir.php` — `finfo` MIME, lista blanca, nombre aleatorio, `UPLOAD_DIR` fuera del webroot | `1ee87bf` |
+| H-03 | `presupuesto.php` — lista blanca + `realpath()` con comprobación de contención | `a0aa5c0` |
+| H-04 | `panel.php` — `prepare()`/`bind_param`, `FILTER_VALIDATE_INT`, lista blanca de estados | `f5eba50` |
+| H-05 | `login.php` — sin `sid` por GET, `session_regenerate_id(true)` | `fed4afe` |
+| H-06 | `security.php` (`e()`) aplicado a toda salida en `login.php`/`panel.php`/`subir.php` | `e9951fe` |
+| H-07 | `login.php` + `db-init/01-setup.sql` — `password_hash`/`password_verify`, `needs_rehash`, hashes bcrypt | `11c81ff` |
+| H-08 | `config.php` — secretos vía `getenv` | `ca7b08e` |
+| H-09 | `security.php` — `secure_session_start()` + `require_login()` en las páginas protegidas | `79282a0` |
+| H-10 | `info.php` — sustituido por un estado del servicio autenticado, sin `phpinfo()` | `b6df01a` |
+| H-11 | `db.php` + `php-hardening.ini` — `display_errors=Off`, `log_errors`, `mysqli_report` | `2c77963` |
+| H-12 | `security.php` — `HttpOnly`, `SameSite=Strict`, `Secure` bajo HTTPS, `use_strict_mode` | `5dfcf9e` |
 
-> Nota sobre el formato de los commits: las correcciones llegaron al fork en un único commit
-> (`5db14f1`). Si para la defensa se prefiere una historia de "un commit por hallazgo", puede
-> reconstruirse una rama con la serie de commits (misma versión final), referenciando aquí el
-> hash de cada uno.
+Dos commits adicionales, fuera de la lista de hallazgos, completan la versión segura: la
+**protección CSRF** de todos los formularios (`bf2a779`, mejora añadida sobre la auditoría) y el
+**bastionado del contenedor** —Dockerfile, hardening de Apache con CSP y `compose.yaml`—
+(`42ad122`, requisitos 8 y 9). El punto de partida vulnerable está en el commit `dae0b0d`.
+
+> Nota: la rama `trabajo-local` (commit `5db14f1`) sigue siendo la de despliegue (incluye tests y
+> evidencias). La rama `correcciones-por-hallazgo` reorganiza esas mismas correcciones en un
+> commit por hallazgo para la trazabilidad del requisito 13; su versión final de `deploy/secure`
+> es idéntica a la de `trabajo-local`.
 
 ---
 
