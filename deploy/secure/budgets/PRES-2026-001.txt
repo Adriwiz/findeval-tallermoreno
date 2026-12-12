@@ -1,0 +1,7 @@
+PRESUPUESTO PRES-2026-001
+Cliente: Marta Pinto (1234ABC)
+Trabajo: cambio de pastillas y discos traseros
+Importe: 245,50 EUR
+Validez: 15 dias
+
+(PDF generado por el programa de facturacion y dejado en esta carpeta)
