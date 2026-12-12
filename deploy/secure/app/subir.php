@@ -1,11 +1,10 @@
 <?php
-// Subida de fotografías del vehículo
-include_once __DIR__ . '/config.php';
+declare(strict_types=1);
 
-if (empty($_SESSION['usuario'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once __DIR__ . '/security.php';
+secure_session_start();
+require_login();
+require_once __DIR__ . '/config.php';
 
 $mensaje = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['foto'])) {
