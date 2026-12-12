@@ -12,16 +12,22 @@ if (isset($_GET['sid'])) {
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = $_POST['email'];
-    $password = md5($_POST['password']);
+    $password = (string)$_POST['password'];
 
-    $stmt = $conn->prepare('SELECT id, nombre, email FROM personal WHERE email = ? AND password = ?');
-    $stmt->bind_param('ss', $email, $password);
+    $stmt = $conn->prepare('SELECT id, nombre, email, password FROM personal WHERE email = ? LIMIT 1');
+    $stmt->bind_param('s', $email);
     $stmt->execute();
-    $res = $stmt->get_result();
+    $user = $stmt->get_result()->fetch_assoc();
 
-    if ($fila = $res->fetch_assoc()) {
-        $_SESSION['usuario'] = $fila['nombre'];
-        $_SESSION['usuario_id'] = $fila['id'];
+    if ($user && password_verify($password, $user['password'])) {
+        if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
+            $newHash = password_hash($password, PASSWORD_DEFAULT);
+            $update = $conn->prepare('UPDATE personal SET password = ? WHERE id = ?');
+            $update->bind_param('si', $newHash, $user['id']);
+            $update->execute();
+        }
+        $_SESSION['usuario'] = $user['nombre'];
+        $_SESSION['usuario_id'] = $user['id'];
         header('Location: panel.php');
         exit;
     }

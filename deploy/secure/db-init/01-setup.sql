@@ -7,7 +7,7 @@ CREATE TABLE personal (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(80) NOT NULL,
     email VARCHAR(120) NOT NULL UNIQUE,
-    password VARCHAR(64) NOT NULL
+    password VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE clientes (
@@ -32,8 +32,8 @@ CREATE TABLE citas (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO personal (nombre, email, password) VALUES
-('Antonio Moreno', 'jefe@tallermoreno.es', MD5('123456')),
-('Sonia Gil', 'mecanico@tallermoreno.es', MD5('taller2026'));
+('Antonio Moreno', 'jefe@tallermoreno.es', '$2y$10$MAFxfnegkJD0oFPMTreBYuKa24s1FrS/sP3TLsGmNlT1X2jE7Ua/a'),
+('Sonia Gil', 'mecanico@tallermoreno.es', '$2y$10$PnqgYCoAd3V8Ru9DqGKmTuVCOLJB1CgMMan0KHz8Nh9UqyowQkb1O');
 
 INSERT INTO clientes (nombre, email) VALUES
 ('Marta Pinto', 'marta@demo.es'),
