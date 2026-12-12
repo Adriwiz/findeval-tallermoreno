@@ -1,0 +1,67 @@
+=== FECHA ===
+2026-12-07T22:46:24+00:00
+=== POLITICAS IPV4 ===
+-P INPUT DROP
+-A INPUT -j TM-HOST-INPUT
+-A INPUT -i br-tmsecure-b -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -i br-tmsecure-f -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -i br-tmvuln-b -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -i br-tmvuln-f -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -i br-tmvuln-f -j DROP
+-A INPUT -i br-tmvuln-b -j DROP
+-A INPUT -i br-tmsecure-f -j DROP
+-A INPUT -i br-tmsecure-b -j DROP
+-P FORWARD DROP
+-A FORWARD -j DOCKER-USER
+-A FORWARD -j DOCKER-FORWARD
+=== POLITICAS IPV6 ===
+-P INPUT DROP
+-A INPUT -j TM-HOST-INPUT6
+-P FORWARD DROP
+-A FORWARD -j DOCKER-USER
+-A FORWARD -j DOCKER-FORWARD
+=== DOCKER-USER ===
+Chain DOCKER-USER (1 references)
+num   pkts bytes target     prot opt in     out     source               destination         
+1        0     0 DROP       all  --  ens37  ens33   0.0.0.0/0            0.0.0.0/0           
+2        0     0 DROP       all  --  ens33  ens37   0.0.0.0/0            0.0.0.0/0           
+3        0     0 DROP       all  --  br-tmvuln-f br-tmsecure-f  0.0.0.0/0            0.0.0.0/0           
+4        0     0 DROP       all  --  br-tmsecure-f br-tmvuln-f  0.0.0.0/0            0.0.0.0/0           
+5        0     0 DROP       all  --  br-tmvuln-f br-tmsecure-b  0.0.0.0/0            0.0.0.0/0           
+6        0     0 DROP       all  --  br-tmsecure-b br-tmvuln-f  0.0.0.0/0            0.0.0.0/0           
+7        0     0 DROP       all  --  br-tmvuln-b br-tmsecure-f  0.0.0.0/0            0.0.0.0/0           
+8        0     0 DROP       all  --  br-tmsecure-f br-tmvuln-b  0.0.0.0/0            0.0.0.0/0           
+9        0     0 DROP       all  --  br-tmvuln-b br-tmsecure-b  0.0.0.0/0            0.0.0.0/0           
+10       0     0 DROP       all  --  br-tmsecure-b br-tmvuln-b  0.0.0.0/0            0.0.0.0/0           
+11       0     0 ACCEPT     tcp  --  ens37  br-tmvuln-f  192.168.56.20        172.30.10.2          tcp dpt:80 ctstate NEW,RELATED,ESTABLISHED ctorigdst 192.168.56.10 ctorigdstport 8081
+12       0     0 ACCEPT     tcp  --  ens33  br-tmsecure-f  192.168.57.1         172.30.30.2          tcp dpt:80 ctstate NEW,RELATED,ESTABLISHED ctorigdst 192.168.57.10 ctorigdstport 8082
+13       0     0 DROP       all  --  ens33  br-tmvuln-f  0.0.0.0/0            0.0.0.0/0           
+14       0     0 DROP       all  --  ens33  br-tmvuln-b  0.0.0.0/0            0.0.0.0/0           
+15       0     0 DROP       all  --  ens33  br-tmsecure-f  0.0.0.0/0            0.0.0.0/0           
+16       0     0 DROP       all  --  ens33  br-tmsecure-b  0.0.0.0/0            0.0.0.0/0           
+17       0     0 DROP       all  --  ens37  br-tmvuln-f  0.0.0.0/0            0.0.0.0/0           
+18       0     0 DROP       all  --  ens37  br-tmvuln-b  0.0.0.0/0            0.0.0.0/0           
+19       5   300 DROP       all  --  ens37  br-tmsecure-f  0.0.0.0/0            0.0.0.0/0           
+20       0     0 DROP       all  --  ens37  br-tmsecure-b  0.0.0.0/0            0.0.0.0/0           
+21       0     0 DROP       all  --  ens38  br-tmvuln-f  0.0.0.0/0            0.0.0.0/0           
+22       0     0 DROP       all  --  ens38  br-tmvuln-b  0.0.0.0/0            0.0.0.0/0           
+23       0     0 DROP       all  --  ens38  br-tmsecure-f  0.0.0.0/0            0.0.0.0/0           
+24       0     0 DROP       all  --  ens38  br-tmsecure-b  0.0.0.0/0            0.0.0.0/0           
+25       0     0 RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED
+26       0     0 DROP       all  --  br-tmvuln-f ens33   0.0.0.0/0            0.0.0.0/0           
+27       0     0 DROP       all  --  br-tmvuln-f ens37   0.0.0.0/0            0.0.0.0/0           
+28       0     0 DROP       all  --  br-tmvuln-f ens38   0.0.0.0/0            0.0.0.0/0           
+29       0     0 DROP       all  --  br-tmvuln-b ens33   0.0.0.0/0            0.0.0.0/0           
+30       0     0 DROP       all  --  br-tmvuln-b ens37   0.0.0.0/0            0.0.0.0/0           
+31       0     0 DROP       all  --  br-tmvuln-b ens38   0.0.0.0/0            0.0.0.0/0           
+32       0     0 DROP       all  --  br-tmsecure-f ens33   0.0.0.0/0            0.0.0.0/0           
+33       0     0 DROP       all  --  br-tmsecure-f ens37   0.0.0.0/0            0.0.0.0/0           
+34       0     0 DROP       all  --  br-tmsecure-f ens38   0.0.0.0/0            0.0.0.0/0           
+35       0     0 DROP       all  --  br-tmsecure-b ens33   0.0.0.0/0            0.0.0.0/0           
+36       0     0 DROP       all  --  br-tmsecure-b ens37   0.0.0.0/0            0.0.0.0/0           
+37       0     0 DROP       all  --  br-tmsecure-b ens38   0.0.0.0/0            0.0.0.0/0           
+=== SSH ===
+LISTEN 0      4096   192.168.57.10:22        0.0.0.0:*    users:(("sshd",pid=35053,fd=3),("systemd",pid=1,fd=89))
+=== SERVICIO FIREWALL ===
+enabled
+active

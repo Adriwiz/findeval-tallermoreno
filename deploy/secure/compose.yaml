@@ -1,0 +1,82 @@
+services:
+  web:
+    build:
+      context: ./app
+    image: tm-secure-web:local
+    container_name: tm-secure-web
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: ${MARIADB_USER:?Falta MARIADB_USER}
+      DB_PASS: ${MARIADB_PASSWORD:?Falta MARIADB_PASSWORD}
+      DB_NAME: ${MARIADB_DATABASE:?Falta MARIADB_DATABASE}
+      APP_SECRET: ${APP_SECRET:?Falta APP_SECRET}
+      UPLOAD_DIR: /var/lib/tallermoreno/uploads
+      BUDGET_DIR: /var/lib/tallermoreno/budgets
+    ports:
+      - "192.168.57.10:8082:80"
+    volumes:
+      - secure_uploads:/var/lib/tallermoreno/uploads
+      - ./budgets:/var/lib/tallermoreno/budgets:ro
+    networks:
+      - secure_frontend
+      - secure_backend
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 100
+    restart: unless-stopped
+
+  db:
+    image: mariadb:11.4
+    container_name: tm-secure-db
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Falta la contraseña root}
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+    volumes:
+      - secure_db:/var/lib/mysql
+      - ./db-init/01-setup.sql:/docker-entrypoint-initdb.d/01-setup.sql:ro
+    networks:
+      - secure_backend
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    pids_limit: 200
+    restart: unless-stopped
+
+networks:
+  secure_frontend:
+    name: tm-secure-front
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: "br-tmsecure-f"
+    ipam:
+      config:
+        - subnet: 172.30.30.0/24
+          gateway: 172.30.30.1
+
+  secure_backend:
+    name: tm-secure-back
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: "br-tmsecure-b"
+    ipam:
+      config:
+        - subnet: 172.30.40.0/24
+          gateway: 172.30.40.1
+
+volumes:
+  secure_db:
+    name: tm-secure-db-data
+  secure_uploads:
+    name: tm-secure-uploads

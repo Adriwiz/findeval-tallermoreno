@@ -5,3 +5,18 @@ __pycache__/
 npm-debug.log*
 Thumbs.db
 .DS_Store
+deploy/vulnerable/.env
+deploy/secure/.env
+deploy/secure/.credentials
+
+# Credenciales y claves privadas
+**/.credentials
+*.pem
+*.key
+
+# Copias de seguridad
+**/Dockerfile.backup
+
+# Dependencias y resultados de pruebas
+vendor/
+.phpunit.cache/

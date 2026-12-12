@@ -1,0 +1,65 @@
+services:
+  web:
+    build:
+      context: ./app
+    image: tm-vulnerable-web:local
+    container_name: tm-vulnerable-web
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "192.168.56.10:8081:80"
+    volumes:
+      - vulnerable_uploads:/var/www/html/uploads
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+  db:
+    image: mariadb:11.4
+    container_name: tm-vulnerable-db
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Falta la contraseña root}
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+    volumes:
+      - vulnerable_db:/var/lib/mysql
+      - ./db-init/01-setup.sql:/docker-entrypoint-initdb.d/01-setup.sql:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+networks:
+  frontend:
+    name: tm-vuln-front
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: "br-tmvuln-f"
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+          gateway: 172.30.10.1
+
+  backend:
+    name: tm-vuln-back
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: "br-tmvuln-b"
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
+          gateway: 172.30.20.1
+
+volumes:
+  vulnerable_db:
+    name: tm-vuln-db-data
+  vulnerable_uploads:
+    name: tm-vuln-uploads

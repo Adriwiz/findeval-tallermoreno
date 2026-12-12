@@ -1,0 +1,2 @@
+LISTEN 0      4096   192.168.57.10:8082      0.0.0.0:*    users:(("docker-proxy",pid=15034,fd=8))                
+LISTEN 0      4096   192.168.56.10:8081      0.0.0.0:*    users:(("docker-proxy",pid=2365,fd=8))                 

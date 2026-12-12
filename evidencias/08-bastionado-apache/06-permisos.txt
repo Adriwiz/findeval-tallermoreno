@@ -1,0 +1,4 @@
+drwxr-x--- 750 root:www-data /var/www/html
+-rw-r----- 640 root:www-data /var/www/html/login.php
+drwxr-x--- 750 www-data:www-data /var/lib/tallermoreno/uploads
+drwxr-x--- 750 UNKNOWN:www-data /var/lib/tallermoreno/budgets

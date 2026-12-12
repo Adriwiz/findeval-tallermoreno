@@ -1,0 +1,39 @@
+=== FECHA ===
+2026-12-07T18:41:39+00:00
+=== SERVICIO FIREWALL ===
+enabled
+active
+=== CONTENEDORES ===
+CONTAINER ID   IMAGE                     COMMAND                  CREATED          STATUS                    PORTS                        NAMES
+9f28c35c4efd   tm-vulnerable-web:local   "docker-php-entrypoi…"   44 minutes ago   Up 11 minutes             192.168.56.10:8081->80/tcp   tm-vulnerable-web
+98dff6e03da0   tm-secure-web:local       "docker-php-entrypoi…"   3 hours ago      Up 11 minutes             192.168.56.10:8082->80/tcp   tm-secure-web
+d68e1b39f73b   mariadb:11.4              "docker-entrypoint.s…"   3 hours ago      Up 11 minutes (healthy)   3306/tcp                     tm-secure-db
+87a9cfbf05c3   mariadb:11.4              "docker-entrypoint.s…"   4 hours ago      Up 11 minutes (healthy)   3306/tcp                     tm-vulnerable-db
+=== REGLAS DOCKER-USER ===
+-N DOCKER-USER
+-A DOCKER-USER -i ens37 -o ens33 -j DROP
+-A DOCKER-USER -i ens33 -o ens37 -j DROP
+-A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+-A DOCKER-USER -i br-tmvuln-f -o ens33 -j DROP
+-A DOCKER-USER -i br-tmvuln-f -o ens37 -j DROP
+-A DOCKER-USER -i br-tmvuln-f -o ens38 -j DROP
+-A DOCKER-USER -i br-tmvuln-b -o ens33 -j DROP
+-A DOCKER-USER -i br-tmvuln-b -o ens37 -j DROP
+-A DOCKER-USER -i br-tmvuln-b -o ens38 -j DROP
+-A DOCKER-USER -i br-tmsecure-f -o ens33 -j DROP
+-A DOCKER-USER -i br-tmsecure-f -o ens37 -j DROP
+-A DOCKER-USER -i br-tmsecure-f -o ens38 -j DROP
+-A DOCKER-USER -i br-tmsecure-b -o ens33 -j DROP
+-A DOCKER-USER -i br-tmsecure-b -o ens37 -j DROP
+-A DOCKER-USER -i br-tmsecure-b -o ens38 -j DROP
+-A DOCKER-USER -i br-tmvuln-f -o br-tmsecure-f -j DROP
+-A DOCKER-USER -i br-tmsecure-f -o br-tmvuln-f -j DROP
+-A DOCKER-USER -i br-tmvuln-f -o br-tmsecure-b -j DROP
+-A DOCKER-USER -i br-tmsecure-b -o br-tmvuln-f -j DROP
+-A DOCKER-USER -i br-tmvuln-b -o br-tmsecure-f -j DROP
+-A DOCKER-USER -i br-tmsecure-f -o br-tmvuln-b -j DROP
+-A DOCKER-USER -i br-tmvuln-b -o br-tmsecure-b -j DROP
+-A DOCKER-USER -i br-tmsecure-b -o br-tmvuln-b -j DROP
+=== RESPUESTA WEB ===
+Vulnerable: HTTP 200
+Segura: HTTP 200
