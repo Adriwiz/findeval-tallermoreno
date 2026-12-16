@@ -365,8 +365,8 @@ Dos commits adicionales, fuera de la lista de hallazgos, completan la versión s
 **bastionado del contenedor** —Dockerfile, hardening de Apache con CSP y `compose.yaml`—
 (`42ad122`, requisitos 8 y 9). El punto de partida vulnerable está en el commit `dae0b0d`.
 
-> Nota: la rama `trabajo-local` (commit `5db14f1`) sigue siendo la de despliegue (incluye tests y
-> evidencias). La rama `correcciones-por-hallazgo` reorganiza esas mismas correcciones en un
+> Nota: la rama `trabajo-local` (commit `5db14f1`) sigue siendo la de despliegue (incluye los tests);
+> la rama `correcciones-por-hallazgo` reorganiza esas mismas correcciones en un
 > commit por hallazgo para la trazabilidad del requisito 13; su versión final de `deploy/secure`
 > es idéntica a la de `trabajo-local`.
 
