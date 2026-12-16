@@ -16,10 +16,16 @@ services:
       UPLOAD_DIR: /var/lib/tallermoreno/uploads
       BUDGET_DIR: /var/lib/tallermoreno/budgets
     ports:
-      - "192.168.57.10:8082:80"
+      # Solo en la red de gestión y solo HTTPS con certificado de cliente (mTLS)
+      - "192.168.57.10:8443:443"
     volumes:
       - secure_uploads:/var/lib/tallermoreno/uploads
       - ./budgets:/var/lib/tallermoreno/budgets:ro
+      # Certificados reales (generados con pki/generar-pki.sh, fuera de Git)
+      - ./pki/ca.crt:/etc/apache2/tm-pki/ca.crt:ro
+      - ./pki/server.crt:/etc/apache2/tm-pki/server.crt:ro
+      - ./pki/server.key:/etc/apache2/tm-pki/server.key:ro
+      - ./pki/ca.crl:/etc/apache2/tm-pki/ca.crl:ro
     networks:
       - secure_frontend
       - secure_backend
@@ -34,12 +40,15 @@ services:
     container_name: tm-secure-db
     environment:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Falta la contraseña root}
+      # root solo desde dentro del contenedor de la BD (docker exec), nunca desde la web
+      MARIADB_ROOT_HOST: localhost
       MARIADB_DATABASE: ${MARIADB_DATABASE}
       MARIADB_USER: ${MARIADB_USER}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD}
     volumes:
       - secure_db:/var/lib/mysql
       - ./db-init/01-setup.sql:/docker-entrypoint-initdb.d/01-setup.sql:ro
+      - ./db-init/02-privilegios.sh:/docker-entrypoint-initdb.d/02-privilegios.sh:ro
     networks:
       - secure_backend
     healthcheck:
